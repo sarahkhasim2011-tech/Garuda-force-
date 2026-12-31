@@ -1,13 +1,14 @@
-name: Build Garuda Force
+name: Build Garuda Forced
 on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -18,15 +19,21 @@ jobs:
           echo "Memakai file: $ZIP"
           curl -fLo mdk.zip https://maven.minecraftforge.net/net/minecraftforge/forge/1.20.1-47.3.0/forge-1.20.1-47.3.0-mdk.zip
           unzip -q mdk.zip -d mdk
-          sed -i "s/^mod_id=.*/mod_id=garuda_force/" mdk/gradle.properties
+          sed -i "s/^mod_id=.*/mod_id=garuda_forced/" mdk/gradle.properties
           rm -rf mdk/src
           unzip -q "$ZIP" 'src/*' -d mdk
       - name: Build
         working-directory: mdk
         run: |
           chmod +x gradlew
-          ./gradlew build --no-daemon
+          if ! ./gradlew build --no-daemon > build.log 2>&1; then
+            cat build.log
+            MSG=$(grep -E -A3 "error:|What went wrong" build.log | head -n 40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Penyebab gagal::$MSG"
+            exit 1
+          fi
+          cat build.log
       - uses: actions/upload-artifact@v4
         with:
-          name: garuda-force
+          name: garuda-forced
           path: mdk/build/libs/*.jar
